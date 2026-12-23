@@ -52,7 +52,7 @@ class WhatsNewTest {
     fun `shipped notes are newest first and the tv gets its own wording`() {
         val versions = ReleaseNotes.ALL.map { it.version }
         assertEquals(versions.sortedDescending(), versions)
-        val series = ReleaseNotes.ALL.first().items.first()
+        val series = ReleaseNotes.ALL.first { it.version == AppVersion.parse("0.6.0") }.items.first()
         assertTrue(series.detailFor(tv = true).contains("Episodes"))
         assertFalse(series.detailFor(tv = false).contains("▼"))
     }
