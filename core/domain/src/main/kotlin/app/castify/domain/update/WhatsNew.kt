@@ -17,6 +17,15 @@ object ReleaseNotes {
 
     val ALL: List<ReleaseNote> = listOf(
         ReleaseNote(
+            v("0.6.1"), "Dec 23, 2026",
+            listOf(
+                ReleaseNote.Item("More videos found", "Castify now finds videos that some sites hide, and plays them on the TV."),
+                ReleaseNote.Item("No more dead videos", "A video the site can't play is no longer listed. Try another server."),
+                ReleaseNote.Item("A steadier list", "Videos show up once checked, without the counter flickering."),
+                ReleaseNote.Item("Quality shown", "When a site doesn't name the quality, Castify shows the one playing."),
+            ),
+        ),
+        ReleaseNote(
             v("0.6.0"), "Nov 12, 2026",
             listOf(
                 ReleaseNote.Item(
