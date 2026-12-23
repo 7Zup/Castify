@@ -58,6 +58,10 @@
   - hides sub-playlists of a known master (variants, audio, I-frames): one video per master,
     also when the page player added a token to the variant's address (match ignores the query);
   - progressive: duration and width/height from the matching `<video>`;
+  - a manifest that names no quality (single HLS media playlist) takes the size of the page's
+    streaming player (`<video>` with a `blob:` source), only when it is the only listed manifest
+    without a quality (12/23/2026: `—` became `480p`). Display only: one quality is never
+    imposed on the TV;
   - hides any video whose details are known and have no duration while not live;
   - thumbnail: poster of the matching `<video>`. HLS/DASH may fall back to the poster of a
     streaming player (`<video>` with a `blob:` source), then the page image. A progressive

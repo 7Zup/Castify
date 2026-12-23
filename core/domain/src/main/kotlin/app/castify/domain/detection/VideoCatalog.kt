@@ -49,6 +49,8 @@ class VideoCatalog(
         val details: Map<String, StreamDetails> = emptyMap(),
         val elements: Map<String, VideoElement> = emptyMap(),
         val posters: List<String> = emptyList(),
+        /** Size (width to height) of the latest streaming player (`blob:` / MSE `<video>`). */
+        val playerSize: Pair<Int?, Int>? = null,
         val pageImage: String? = null,
         val subtitles: List<SubtitleSource> = emptyList(),
         /** Cleaned page title ([PageTitle]), shown on the TV. */
@@ -125,7 +127,9 @@ class VideoCatalog(
                 // No http source = a streaming player (MSE, blob:): its poster belongs to an
                 // HLS/DASH stream, never to a progressive file.
                 val poster = element.posterUrl?.takeIf { it !in current.posters }
-                if (poster == null) current else current.copy(posters = current.posters + poster)
+                val withPoster = if (poster == null) current else current.copy(posters = current.posters + poster)
+                val size = element.height?.let { element.width to it }
+                if (size == null) withPoster else withPoster.copy(playerSize = size)
             }
         }
     }
@@ -199,7 +203,20 @@ class VideoCatalog(
                 details = details,
                 subtitles = latestPerLanguage(p.subtitles),
             )
-        }
+        }.withPlayerQuality(p.playerSize)
+    }
+
+    /**
+     * A manifest that names no quality (single HLS media playlist) takes the size of the
+     * page's streaming player, which is what the page plays: only when exactly one listed
+     * manifest lacks a quality, so the size can't belong to another video.
+     */
+    private fun List<DetectedVideo>.withPlayerQuality(size: Pair<Int?, Int>?): List<DetectedVideo> {
+        if (size == null) return this
+        val unnamed = filter { it.stream.type != StreamType.PROGRESSIVE && it.details?.qualities.isNullOrEmpty() }
+        val target = unnamed.singleOrNull() ?: return this
+        val qualities = QualityLabel.qualities(listOf(size))
+        return map { if (it === target) it.copy(details = it.details?.copy(qualities = qualities)) else it }
     }
 
     companion object {
