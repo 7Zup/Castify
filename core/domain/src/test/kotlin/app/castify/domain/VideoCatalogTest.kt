@@ -161,6 +161,39 @@ class VideoCatalogTest {
     }
 
     @Test
+    fun `a playlist that names no quality takes the page player's size`() = runTest {
+        val media = "https://cdn.com/v/1080.m3u8" // a media playlist: no RESOLUTION anywhere
+        val catalog = catalog()
+        catalog.onRequest(req(media))
+        advanceUntilIdle()
+        assertTrue(catalog.videos.value.single().details?.qualities.isNullOrEmpty())
+
+        catalog.onVideoElement(VideoElement(src = null, posterUrl = null, durationMs = 3_600_000, height = 480, width = 854))
+        assertEquals(listOf("480p"), catalog.videos.value.single().details?.qualities?.map { it.label })
+    }
+
+    @Test
+    fun `the player's size is not given when two playlists could own it`() = runTest {
+        val other = "https://cdn2.com/x/index.m3u8"
+        val catalog = catalog(FakeFetcher(pages + (other to "#EXTM3U\n#EXTINF:3600,\na.ts\n#EXT-X-ENDLIST")))
+        catalog.onRequest(req("https://cdn.com/v/1080.m3u8"))
+        catalog.onRequest(req(other))
+        catalog.onVideoElement(VideoElement(src = null, posterUrl = null, durationMs = 3_600_000, height = 480, width = 854))
+        advanceUntilIdle()
+        assertEquals(2, catalog.videos.value.size)
+        assertTrue(catalog.videos.value.all { it.details?.qualities.isNullOrEmpty() })
+    }
+
+    @Test
+    fun `qualities named by the master are kept`() = runTest {
+        val catalog = catalog()
+        catalog.onRequest(req(master))
+        catalog.onVideoElement(VideoElement(src = null, posterUrl = null, durationMs = 3_600_000, height = 480, width = 854))
+        advanceUntilIdle()
+        assertEquals(listOf("1080p", "720p"), catalog.videos.value.single().details?.qualities?.map { it.label })
+    }
+
+    @Test
     fun `reset clears the page and ignores late inspection results`() = runTest {
         val dispatcher = StandardTestDispatcher(testScheduler)
         val catalog = VideoCatalog(InspectStream(FakeFetcher(pages)), TestScope(dispatcher))
