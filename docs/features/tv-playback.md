@@ -105,9 +105,23 @@
   bitrate is known). `ThrottledDataSource` + `RateLimiter` slow the player's network reads;
   the cap follows the quality. Shown as `Rate cap` in the diagnostics overlay (the
   `Bandwidth` estimate now stays at or under it).
+- **Segments disguised as pictures** (seen 12/23/2026): some servers send each HLS segment
+  as a JPEG/PNG/GIF/WebP/BMP with the MPEG-TS video glued after it. `UndisguiseDataSource`
+  (`:tv:data`, under the rate cap) reads the start of every load; when it is a picture it drops
+  bytes up to the first 5 consecutive TS packets (`DisguisedSegment`, `:core:domain`: sync byte
+  `0x47` every 188 bytes), up to 8 MB. Anything else passes through. The bytes dropped per
+  address are remembered, so a load resumed mid-segment asks for the right range.
+- **Token only on the main address**: some servers list sub-playlists without the access
+  token carried by the stream's address and answer 401/403 without it.
+  `InheritQueryDataSource` sends a refused request on the same server again with the stream
+  address's query (`PlaylistQuery`), then does so directly for the rest of the stream.
+  Streams that work are untouched. The phone's `InspectStream` does the same for the variant
+  it reads for the duration.
 - Key mapping is a domain rule: `RemoteControl.commandFor`, applied by `HandlePlayerCommand`.
 
 ## Limits
+
+- Disguised segments: only MPEG-TS after the picture is handled (not fMP4).
 
 - **No authentication (v0)**: any device on the Wi-Fi can make the TV play a URL. Pairing
   code planned for v1.

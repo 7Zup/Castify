@@ -37,6 +37,31 @@ class StreamClassifier(private val adHosts: Set<String> = DEFAULT_AD_HOSTS) {
         )
     }
 
+    /**
+     * A request [classify] can't name but that may be an HLS playlist hidden behind an
+     * address without extension (e.g. `/plp/<code>?token=`): a GET whose last path segment
+     * has no extension, not the page itself, not an ad. Its first bytes tell ([PlaylistSniffer]).
+     */
+    fun isPlaylistCandidate(request: ObservedRequest): Boolean {
+        val url = request.url
+        if (!url.startsWith("http://") && !url.startsWith("https://")) return false
+        if (!request.method.equals("GET", ignoreCase = true)) return false
+        if (request.mimeType != null) return false // known type: classify() already decided
+        val path = pathOf(url)
+        val last = path.trimEnd('/').substringAfterLast('/')
+        if (last.isEmpty() || '.' in last) return false
+        if (url.substringBefore('#') == request.pageUrl.substringBefore('#')) return false
+        return !isAdHost(hostOf(url))
+    }
+
+    /** [request] once its content was confirmed to be an HLS playlist. */
+    fun asHls(request: ObservedRequest) = MediaStream(
+        url = request.url,
+        type = StreamType.HLS,
+        pageUrl = request.pageUrl,
+        headers = request.headers,
+    )
+
     private fun isAdHost(host: String): Boolean =
         adHosts.any { host == it || host.endsWith(".$it") }
 

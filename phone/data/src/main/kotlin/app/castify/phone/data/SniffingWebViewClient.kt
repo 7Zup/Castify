@@ -102,13 +102,13 @@ class SniffingWebViewClient(private val events: BrowserEvents) : WebViewClient()
     }
 
     override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
-        report(request.url.toString(), request.requestHeaders)
+        report(request.url.toString(), request.requestHeaders, request.method ?: "GET")
         return null // never alter the page's traffic (user rule: the phone refuses nothing)
     }
 
-    private fun report(url: String, requestHeaders: Map<String, String>) {
+    private fun report(url: String, requestHeaders: Map<String, String>, method: String = "GET") {
         if (!url.startsWith("http")) return
-        events.onRequest(ObservedRequest(url = url, pageUrl = pageUrl, headers = headersFor(url, requestHeaders)))
+        events.onRequest(ObservedRequest(url = url, pageUrl = pageUrl, headers = headersFor(url, requestHeaders), method = method))
     }
 
     private fun headersFor(url: String, requestHeaders: Map<String, String>) = buildMap {

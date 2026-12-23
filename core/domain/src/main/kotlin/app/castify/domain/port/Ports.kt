@@ -46,6 +46,10 @@ interface ManifestFetcher {
      * earlier; failure if the server ignores ranges.
      */
     suspend fun fetchRange(url: String, headers: Map<String, String>, start: Long, endInclusive: Long): Result<ByteArray>
+
+    /** The first [maxBytes] of [url] as text (a plain GET, the rest is not downloaded). */
+    suspend fun fetchStart(url: String, headers: Map<String, String>, maxBytes: Int): Result<String> =
+        fetch(url, headers).map { it.body.take(maxBytes) }
 }
 
 /** Episode lists of series (a public TV database). */

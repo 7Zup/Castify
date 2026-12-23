@@ -36,13 +36,20 @@
 - `StreamClassifier` (`:core:domain`) keeps entry points: `.m3u8` / HLS MIME → HLS,
   `.mpd` → DASH, `.mp4 .webm .mkv .mov .m4v` or `video/*` → progressive. Segments,
   `blob:` and non-HTTP URLs are dropped; known ad hosts are flagged `likelyAd`.
+- **Playlists without extension** (e.g. `/plp/<code>?token=…`, seen 12/23/2026):
+  `StreamClassifier.isPlaylistCandidate` picks GET requests whose last path segment has no
+  extension (not the page itself, not an ad). `PlaylistSniffer` reads their first 1 KB
+  (`ManifestFetcher.fetchStart`) and keeps them as HLS when they start with `#EXTM3U`. Each
+  address is read once, at most 40 per page, 1 s after the page's own request (single-use
+  tokens are spent by the page first).
 - `VideoCatalog` (`:core:domain`) builds the list:
   - drops ads and duplicates; manifests before files, then detection order;
   - inspects each new HLS/DASH stream once with `InspectStream` → `ManifestFetcher`
     (`HttpManifestFetcher`, page headers, 2 MB cap). HLS master: qualities from
     `RESOLUTION`, duration from the first variant; HLS media: sum of `#EXTINF`, live if no
     `#EXT-X-ENDLIST`; DASH: `mediaPresentationDuration`, `type="dynamic"`, `Representation@height`;
-  - hides sub-playlists of a known master (variants, audio, I-frames): one video per master;
+  - hides sub-playlists of a known master (variants, audio, I-frames): one video per master,
+    also when the page player added a token to the variant's address (match ignores the query);
   - progressive: duration and width/height from the matching `<video>`;
   - hides any video whose details are known and have no duration while not live;
   - thumbnail: poster of the matching `<video>`. HLS/DASH may fall back to the poster of a
@@ -57,7 +64,10 @@
 
 ## Limits
 
-- Request MIME types are unknown at interception time: detection is mostly by URL extension.
+- Request MIME types are unknown at interception time: detection is by URL extension, plus a
+  content check for HLS behind addresses without extension (DASH without extension: not yet).
+- A server can list a playlist and serve no video (e.g. 72-byte pictures for every segment):
+  the duration is shown, the TV then fails. Not detected yet.
 - The page's traffic is never altered (user rule, 11/06/2026: "the phone refuses nothing").
   Its own player only stops playing for nothing: paused in the background and when the video
   is sent to the TV (`browser.md`).- Progressive file without a visible `<video>` (player in a cross-origin iframe, e.g.
@@ -72,6 +82,7 @@
 
 ## How to test
 
-- Unit: `./gradlew :core:domain:test` (`StreamDetectionTest`, `ManifestParsingTest`, `VideoCatalogTest`).
+- Unit: `./gradlew :core:domain:test` (`StreamDetectionTest`, `ManifestParsingTest`,
+  `VideoCatalogTest`, `DisguisedStreamTest`).
 - Manual: open 2–3 sites, start a video, open the list: thumbnail, duration, quality, no URL,
   no ad. Pick a quality, check the TV diagnostics `Format` line.

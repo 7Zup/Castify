@@ -16,6 +16,7 @@ import app.castify.phone.data.WebViewEpisodeLoader
 import app.castify.phone.data.TabPreviewStore
 import android.util.Log
 import android.webkit.WebView
+import app.castify.domain.detection.PlaylistSniffer
 import app.castify.domain.detection.VideoCatalog
 import app.castify.domain.inspection.InspectStream
 import app.castify.domain.model.ObservedRequest
@@ -74,7 +75,8 @@ class CastifyApp : Application() {
 class AppContainer(app: Application) {
     private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
-    val videoCatalog = VideoCatalog(InspectStream(HttpManifestFetcher()), appScope)
+    private val manifestFetcher = HttpManifestFetcher()
+    val videoCatalog = VideoCatalog(InspectStream(manifestFetcher), appScope, sniffer = PlaylistSniffer(manifestFetcher))
     private val wifi = WifiNetwork(app).also { it.keepAppOnWifi() }
     val network = AndroidNetworkMonitor(app)
     // UDP first: its addresses are plain IPv4 and it heals after a Wi-Fi drop; mDNS as backup.

@@ -33,6 +33,26 @@ class HttpManifestFetcher : ManifestFetcher {
             }
         }
 
+    override suspend fun fetchStart(url: String, headers: Map<String, String>, maxBytes: Int): Result<String> =
+        withContext(Dispatchers.IO) {
+            runCatching {
+                val connection = URL(url).openConnection() as HttpURLConnection
+                try {
+                    connection.connectTimeout = 5_000
+                    connection.readTimeout = 8_000
+                    connection.instanceFollowRedirects = true
+                    headers.filterKeys { !it.equals("Range", true) && !it.equals("Accept-Encoding", true) }
+                        .forEach { (k, v) -> connection.setRequestProperty(k, v) }
+                    val code = connection.responseCode
+                    if (code !in 200..299) throw IOException("HTTP $code")
+                    // Only the start is read; disconnecting drops the rest.
+                    connection.inputStream.use { String(it.readNBytesCompat(maxBytes), Charsets.UTF_8) }
+                } finally {
+                    connection.disconnect()
+                }
+            }
+        }
+
     override suspend fun fetchRange(
         url: String,
         headers: Map<String, String>,

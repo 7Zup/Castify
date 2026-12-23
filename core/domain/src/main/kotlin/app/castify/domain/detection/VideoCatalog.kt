@@ -15,6 +15,7 @@ import app.castify.domain.series.EpisodeAddress
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -37,9 +38,13 @@ class VideoCatalog(
     private val inspect: InspectStream,
     private val scope: CoroutineScope,
     private val classifier: StreamClassifier = StreamClassifier(),
+    /** Reads addresses without extension to find hidden HLS playlists; null = off. */
+    private val sniffer: PlaylistSniffer? = null,
 ) {
     private data class Page(
         val generation: Int = 0,
+        /** Addresses already read by the [sniffer] on this page. */
+        val sniffed: Set<String> = emptySet(),
         val streams: List<MediaStream> = emptyList(),
         val details: Map<String, StreamDetails> = emptyMap(),
         val elements: Map<String, VideoElement> = emptyMap(),
@@ -68,10 +73,36 @@ class VideoCatalog(
     fun onRequest(request: ObservedRequest) {
         if (_episodeAddress.value == null) EpisodeAddress.parse(request.url)?.let { _episodeAddress.compareAndSet(null, it) }
         SubtitleClassifier.classify(request.url, request.mimeType)?.let { onSubtitle(it, fromTrackElement = false); return }
-        val stream = classifier.classify(request) ?: return
+        val stream = classifier.classify(request)
+        if (stream == null) {
+            if (sniffer != null && classifier.isPlaylistCandidate(request)) sniff(request, sniffer)
+            return
+        }
         if (stream.likelyAd) return
-        val (added, generation) = synchronized(lock) {
-            val isNew = page.streams.none { it.url == stream.url }
+        add(stream, generation = null)
+    }
+
+    /**
+     * Reads the start of [request] (once per address, at most [MAX_SNIFFS] per page), after a
+     * short delay so the page's own request goes first; adds it if it is an HLS playlist.
+     */
+    private fun sniff(request: ObservedRequest, sniffer: PlaylistSniffer) {
+        val generation = synchronized(lock) {
+            if (request.url in page.sniffed || page.sniffed.size >= MAX_SNIFFS) return
+            page = page.copy(sniffed = page.sniffed + request.url)
+            page.generation
+        }
+        scope.launch {
+            delay(SNIFF_DELAY_MS)
+            if (sniffer.isHls(request.url, request.headers)) add(classifier.asHls(request), generation)
+        }
+    }
+
+    /** [generation] = the page the stream was found on (null = the current one). */
+    private fun add(stream: MediaStream, generation: Int?) {
+        val (added, pageGeneration) = synchronized(lock) {
+            val isNew = (generation == null || generation == page.generation) &&
+                page.streams.none { it.url == stream.url }
             if (isNew) publish(page.copy(streams = page.streams + stream))
             isNew to page.generation
         }
@@ -79,7 +110,7 @@ class VideoCatalog(
             scope.launch {
                 val details = inspect(stream)
                 mutate { current ->
-                    if (current.generation != generation) current
+                    if (current.generation != pageGeneration) current
                     else current.copy(details = current.details + (stream.url to details))
                 }
             }
@@ -135,7 +166,11 @@ class VideoCatalog(
 
     private fun render(p: Page): List<DetectedVideo> {
         val children = p.details.values.flatMap { it.childUrls }.toSet()
-        return rank(p.streams.filter { it.url !in children }).mapNotNull { stream ->
+        // Some players add a token to every request: a variant then differs from the master's
+        // line only by its query, and is still the same video.
+        val childPaths = children.map { it.substringBefore('?') }.toSet()
+        val streams = p.streams.filter { it.url !in children && it.url.substringBefore('?') !in childPaths }
+        return rank(streams).mapNotNull { stream ->
             val element = p.elements[stream.url]
             val inspected = p.details[stream.url]
             val details = when {
@@ -166,6 +201,11 @@ class VideoCatalog(
     }
 
     companion object {
+        /** Addresses without extension read per page, at most (a page makes many API calls). */
+        const val MAX_SNIFFS = 40
+        /** Wait before reading one: the page's own request goes first (single-use tokens). */
+        const val SNIFF_DELAY_MS = 1_000L
+
         /**
          * When a page switches movies in place, files of the old and new movie coexist: for a
          * known language (+ label), only the most recently detected file is kept. Files of
