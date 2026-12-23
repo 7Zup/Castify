@@ -56,7 +56,7 @@ class UnavailableVideoTest {
     fun `a stream whose segments are decoy pictures is hidden`() = runTest {
         val (catalog, fetcher) = catalogWith(decoy)
         catalog.onRequest(req(master))
-        assertNull("checking: shown as …", catalog.videos.value.single().details)
+        assertTrue("not listed while checked", catalog.videos.value.isEmpty())
         advanceUntilIdle()
         assertTrue(catalog.videos.value.isEmpty())
         assertEquals(listOf(segment), fetcher.ranges)

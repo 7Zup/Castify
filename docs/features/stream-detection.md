@@ -11,12 +11,14 @@
 
   | Thumbnail | Duration | Quality |
   | --- | --- | --- |
-  | site image, 16:9 | `1:42:10`, `Live`, `…` while reading | best quality, e.g. `1080p`; `—` unknown; `…` while reading |
+  | site image, 16:9 | `1:42:10`, `Live` | best quality, e.g. `1080p`; `—` unknown |
 
   No thumbnail of its own → gray box with a movie icon.
+- **A video is listed only once it was checked** (user rule, 12/23/2026, replaces the old `…`
+  card): its manifest or file header is read first, usually 1–2 s. The badge no longer
+  flickers while a page tries several addresses.
 - **Videos with no known duration that are not live are hidden** (user rule): they are
-  decoys, dead links or UI clips (e.g. a site's `screenshare.webm` tutorial). While a
-  manifest is being read, the card shows `…` and may then disappear.
+  decoys, dead links or UI clips (e.g. a site's `screenshare.webm` tutorial).
 - **Unavailable videos are hidden** (user rule, 12/23/2026): an HLS stream whose server
   answers a picture instead of the video (a dead site server, seen with 72-byte WebP files)
   is not listed, so the user switches server instead of getting a TV error.

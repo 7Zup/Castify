@@ -13,6 +13,7 @@ import app.castify.domain.subtitles.SubtitleFormat
 import app.castify.domain.subtitles.SubtitleMenu
 import app.castify.domain.subtitles.SubtitleSource
 import app.castify.domain.subtitles.SubtitleTrack
+import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -162,7 +163,7 @@ class SubtitlesTest {
     fun `new page clears subtitles of the previous one`() = runTest {
         val fetcher = object : ManifestFetcher {
             override suspend fun fetch(url: String, headers: Map<String, String>) =
-                Result.failure<ManifestFetcher.Fetched>(IllegalStateException())
+                Result.success(ManifestFetcher.Fetched(url, "#EXTM3U\n#EXTINF:3600,\na.ts\n#EXT-X-ENDLIST"))
             override suspend fun fetchRange(url: String, headers: Map<String, String>, start: Long, endInclusive: Long) =
                 Result.failure<ByteArray>(IllegalStateException())
         }
@@ -170,6 +171,7 @@ class SubtitlesTest {
         catalog.onRequest(ObservedRequest("https://cdn.com/subs/movie1_en.vtt", "https://site.com/movie/1"))
         catalog.reset() // what the browser now also does when a single-page site changes path
         catalog.onRequest(ObservedRequest("https://cdn.com/movie2.m3u8", "https://site.com/movie/2"))
+        advanceUntilIdle()
         assertTrue(catalog.videos.value.single().subtitles.isEmpty())
     }
 
