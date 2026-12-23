@@ -8,12 +8,13 @@ object HlsPlaylistParser {
 
     sealed interface Playlist
     data class Master(val variants: List<Variant>, val childUrls: Set<String>) : Playlist
-    data class Media(val durationMs: Long, val isLive: Boolean) : Playlist
+    /** [firstSegmentUrl]: absolute address of the first media segment, null if none. */
+    data class Media(val durationMs: Long, val isLive: Boolean, val firstSegmentUrl: String? = null) : Playlist
 
     fun parse(text: String, baseUrl: String): Playlist? {
         val lines = text.lineSequence().map { it.trim() }.filter { it.isNotEmpty() }.toList()
         if (lines.firstOrNull() != "#EXTM3U") return null
-        return if (lines.any { it.startsWith("#EXT-X-STREAM-INF") }) parseMaster(lines, baseUrl) else parseMedia(lines)
+        return if (lines.any { it.startsWith("#EXT-X-STREAM-INF") }) parseMaster(lines, baseUrl) else parseMedia(lines, baseUrl)
     }
 
     private fun parseMaster(lines: List<String>, baseUrl: String): Master {
@@ -40,12 +41,15 @@ object HlsPlaylistParser {
         return Master(variants, children)
     }
 
-    private fun parseMedia(lines: List<String>): Media {
+    private fun parseMedia(lines: List<String>, baseUrl: String): Media {
         val durationSec = lines.filter { it.startsWith("#EXTINF:") }
             .sumOf { it.substringAfter(':').substringBefore(',').toDoubleOrNull() ?: 0.0 }
         val ended = lines.any { it == "#EXT-X-ENDLIST" } ||
             lines.any { it.startsWith("#EXT-X-PLAYLIST-TYPE:") && it.endsWith("VOD") }
-        return Media(durationMs = (durationSec * 1000).toLong(), isLive = !ended)
+        val firstSegment = lines.indexOfFirst { it.startsWith("#EXTINF:") }.takeIf { it >= 0 }
+            ?.let { i -> lines.drop(i + 1).firstOrNull { !it.startsWith("#") } }
+            ?.let { resolve(baseUrl, it) }
+        return Media(durationMs = (durationSec * 1000).toLong(), isLive = !ended, firstSegmentUrl = firstSegment)
     }
 
     /** Parses `KEY=value,KEY="quoted, value"` attribute lists. */

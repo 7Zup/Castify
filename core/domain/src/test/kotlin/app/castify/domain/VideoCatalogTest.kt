@@ -56,7 +56,7 @@ class VideoCatalogTest {
     fun `master playlist is inspected and its variants are merged into it`() = runTest {
         val catalog = catalog()
         catalog.onRequest(req(master))
-        assertNull("details pending", catalog.videos.value.single().details)
+        assertTrue("not listed while inspected", catalog.videos.value.isEmpty())
 
         advanceUntilIdle()
         catalog.onRequest(req("https://cdn.com/v/1080.m3u8")) // the page player loads a variant
@@ -72,7 +72,7 @@ class VideoCatalogTest {
     fun `unreadable manifest hides the video (no duration, not live)`() = runTest {
         val catalog = catalog(FakeFetcher(emptyMap()))
         catalog.onRequest(req("https://cdn.com/broken.m3u8"))
-        assertNull("shown as … while inspecting", catalog.videos.value.single().details)
+        assertTrue("not listed while inspected", catalog.videos.value.isEmpty())
         advanceUntilIdle()
         assertTrue(catalog.videos.value.isEmpty())
     }
@@ -101,7 +101,7 @@ class VideoCatalogTest {
     fun `progressive file without known duration is hidden once inspected`() = runTest {
         val catalog = catalog()
         catalog.onRequest(req("https://site.com/watch_party/images/screenshare.webm"))
-        assertNull("… while reading", catalog.videos.value.single().details)
+        assertTrue("not listed while read", catalog.videos.value.isEmpty())
         advanceUntilIdle()
         assertTrue(catalog.videos.value.isEmpty())
     }
@@ -142,6 +142,7 @@ class VideoCatalogTest {
         val catalog = catalog()
         catalog.onRequest(req(master))
         catalog.onPageImage("https://site.com/og.jpg")
+        advanceUntilIdle()
         assertEquals("https://site.com/og.jpg", catalog.videos.value.single().thumbnailUrl)
 
         catalog.onVideoElement(VideoElement(src = null, posterUrl = "https://img.com/poster.jpg", durationMs = null, height = null))
@@ -155,6 +156,7 @@ class VideoCatalogTest {
         catalog.onVideoElement(VideoElement("https://cdn.com/movie.mp4", null, 60_000, 720))
         catalog.onRequest(req(master))
         catalog.onRequest(req(master))
+        advanceUntilIdle()
         assertEquals(listOf(master, "https://cdn.com/movie.mp4"), catalog.videos.value.map { it.stream.url })
     }
 

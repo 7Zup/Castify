@@ -183,9 +183,11 @@ class VideoCatalog(
                 )
                 else -> null // header still being read
             }
-            // Known not to be a watchable video: no duration and not live (decoy files,
-            // dead links, tiny UI clips). Still being inspected (null) = kept, shown as "…".
-            if (details != null && details.durationMs == null && !details.isLive) return@mapNotNull null
+            // Listed only once checked (user rule, 12/23/2026: no badge flicker while
+            // addresses come and go). Not a watchable video: no duration and not live
+            // (decoy files, dead links, tiny UI clips).
+            if (details == null) return@mapNotNull null
+            if (details.durationMs == null && !details.isLive) return@mapNotNull null
 
             val thumbnail = when (stream.type) {
                 StreamType.PROGRESSIVE -> element?.posterUrl

@@ -41,9 +41,9 @@ _Last updated: 12/23/2026_
 
 ## In progress
 
-- **Branch `fix/disguised-hls`** (12/23/2026, user report "the video doesn't start / isn't
-  detected"), installed on the phone and the 4K Chromecast, **checked by the user on 12/23/2026**
-  (disguised stream detected with its duration, plays in 1080p on the 4K; HD Chromecast not updated):
+- **Disguised HLS streams** (12/23/2026, user report "the video doesn't start / isn't
+  detected"): **merged (PR #16), not released yet**; checked by the user on the phone and the 4K
+  Chromecast (detected with its duration, plays in 1080p). HD Chromecast not updated yet:
   - phone: HLS playlists behind addresses without extension are found by their first bytes
     (`PlaylistSniffer`, `docs/features/stream-detection.md`);
   - TV: segments disguised as pictures are cut back to their MPEG-TS video
@@ -51,9 +51,12 @@ _Last updated: 12/23/2026_
   - Both: sub-playlists refused (401/403) without the main address's token are asked again
     with its query (`PlaylistQuery`; phone `InspectStream`, TV `InheritQueryDataSource`).
     First device test: the video appeared then vanished (variant read without token → no duration).
-  - Not a bug: one site server listed a playlist but served 72-byte pictures to every client,
-    the site's own player included. Castify still shows its duration (open question to the user:
-    hide the duration until the video really plays?).
+- **Branch `fix/hide-unavailable-videos`** (PR open, installed on the phone, not checked on a
+  device yet): an HLS stream whose server answers a picture instead of the video (a dead site
+  server served 72-byte WebP files to every client, the site's own player included) is hidden
+  from the video list (user's choice: hide it, not show `Unavailable`). Videos are listed only
+  once checked (no more `…` card: the badge flickered 0/1/2 for ~5 s on the user's first test). The site's own player in
+  the page keeps showing its duration: Castify can't change it.
 
 - **User report of 11/12/2026**: merged (PR #8), released in **v0.5.3** (11/12/2026); both
   apps offer it at their next launch.
