@@ -39,7 +39,10 @@ class InspectStream(private val fetcher: ManifestFetcher) {
             is HlsPlaylistParser.Master -> {
                 // Duration lives in the media playlists: read the first variant.
                 val media = playlist.variants.firstOrNull()?.let { variant ->
-                    fetcher.fetch(variant.url, stream.headers).getOrNull()
+                    // Refused without the main address's token: try again with it.
+                    (fetcher.fetch(variant.url, stream.headers).getOrNull()
+                        ?: PlaylistQuery.inherit(stream.url, variant.url).takeIf { it != variant.url }
+                            ?.let { fetcher.fetch(it, stream.headers).getOrNull() })
                         ?.let { HlsPlaylistParser.parse(it.body, it.finalUrl) as? HlsPlaylistParser.Media }
                 }
                 StreamDetails(

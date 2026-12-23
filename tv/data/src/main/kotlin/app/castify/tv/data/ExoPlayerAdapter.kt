@@ -132,7 +132,7 @@ class ExoPlayerAdapter(private val context: Context) : Player {
         selector = trackSelector
 
         val exo = ExoPlayer.Builder(context)
-            .setMediaSourceFactory(DefaultMediaSourceFactory(ThrottledDataSource.Factory(http, limiter)))
+            .setMediaSourceFactory(DefaultMediaSourceFactory(ThrottledDataSource.Factory(UndisguiseDataSource.Factory(InheritQueryDataSource.Factory(http, stream.url)), limiter)))
             .setLoadControl(loadControl)
             .setTrackSelector(trackSelector)
             .build()

@@ -6,6 +6,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebView
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import app.castify.domain.detection.PlaylistSniffer
 import app.castify.domain.detection.VideoCatalog
 import app.castify.domain.inspection.InspectStream
 import app.castify.domain.model.DetectedVideo
@@ -39,7 +40,8 @@ class WebViewEpisodeLoader(
     @SuppressLint("SetJavaScriptEnabled")
     override suspend fun findVideo(url: String, timeoutMs: Long): DetectedVideo? = withContext(Dispatchers.Main) {
         val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
-        val catalog = VideoCatalog(InspectStream(HttpManifestFetcher()), scope)
+        val fetcher = HttpManifestFetcher()
+        val catalog = VideoCatalog(InspectStream(fetcher), scope, sniffer = PlaylistSniffer(fetcher))
         val web = WebView(context.applicationContext)
         try {
             web.settings.javaScriptEnabled = true

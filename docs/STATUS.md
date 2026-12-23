@@ -1,6 +1,6 @@
 # Status
 
-_Last updated: 11/12/2026_
+_Last updated: 12/23/2026_
 
 ## Done (all merged into `main`)
 
@@ -40,6 +40,20 @@ _Last updated: 11/12/2026_
 - Do not reinstall the TV app while the user watches (see `.kiro/steering/tech.md`).
 
 ## In progress
+
+- **Branch `fix/disguised-hls`** (12/23/2026, user report "the video doesn't start / isn't
+  detected"), installed on the phone and the 4K Chromecast, **checked by the user on 12/23/2026**
+  (disguised stream detected with its duration, plays in 1080p on the 4K; HD Chromecast not updated):
+  - phone: HLS playlists behind addresses without extension are found by their first bytes
+    (`PlaylistSniffer`, `docs/features/stream-detection.md`);
+  - TV: segments disguised as pictures are cut back to their MPEG-TS video
+    (`UndisguiseDataSource` + `DisguisedSegment`, `docs/features/tv-playback.md`).
+  - Both: sub-playlists refused (401/403) without the main address's token are asked again
+    with its query (`PlaylistQuery`; phone `InspectStream`, TV `InheritQueryDataSource`).
+    First device test: the video appeared then vanished (variant read without token → no duration).
+  - Not a bug: one site server listed a playlist but served 72-byte pictures to every client,
+    the site's own player included. Castify still shows its duration (open question to the user:
+    hide the duration until the video really plays?).
 
 - **User report of 11/12/2026**: merged (PR #8), released in **v0.5.3** (11/12/2026); both
   apps offer it at their next launch.

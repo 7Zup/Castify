@@ -17,6 +17,8 @@ data class ObservedRequest(
     val pageUrl: String,
     val headers: Map<String, String> = emptyMap(),
     val mimeType: String? = null,
+    /** HTTP method of the request (`GET`, `POST`…). */
+    val method: String = "GET",
 )
 
 /** A playable stream, with everything the TV needs to fetch it like the page did. */
