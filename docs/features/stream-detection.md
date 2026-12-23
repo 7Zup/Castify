@@ -17,6 +17,9 @@
 - **Videos with no known duration that are not live are hidden** (user rule): they are
   decoys, dead links or UI clips (e.g. a site's `screenshare.webm` tutorial). While a
   manifest is being read, the card shows `…` and may then disappear.
+- **Unavailable videos are hidden** (user rule, 12/23/2026): an HLS stream whose server
+  answers a picture instead of the video (a dead site server, seen with 72-byte WebP files)
+  is not listed, so the user switches server instead of getting a TV error.
 - Quality names are the usual ones, taken from the **width**: a widescreen 1920x800 movie
   is `1080p`, 1280x532 is `720p`, 854x356 is `480p`, 640x266 is `360p` (`QualityLabel`).
   The real height is what the TV locks to.
@@ -47,7 +50,9 @@
   - inspects each new HLS/DASH stream once with `InspectStream` → `ManifestFetcher`
     (`HttpManifestFetcher`, page headers, 2 MB cap). HLS master: qualities from
     `RESOLUTION`, duration from the first variant; HLS media: sum of `#EXTINF`, live if no
-    `#EXT-X-ENDLIST`; DASH: `mediaPresentationDuration`, `type="dynamic"`, `Representation@height`;
+    `#EXT-X-ENDLIST`; on demand, the first 16 KB of the first segment are read (HTTP Range):
+    a complete picture with no MPEG-TS after it (`DisguisedSegment.isDecoy`) = no duration →
+    hidden. Unreadable segment = kept (never hidden on a doubt); DASH: `mediaPresentationDuration`, `type="dynamic"`, `Representation@height`;
   - hides sub-playlists of a known master (variants, audio, I-frames): one video per master,
     also when the page player added a token to the variant's address (match ignores the query);
   - progressive: duration and width/height from the matching `<video>`;
@@ -66,8 +71,8 @@
 
 - Request MIME types are unknown at interception time: detection is by URL extension, plus a
   content check for HLS behind addresses without extension (DASH without extension: not yet).
-- A server can list a playlist and serve no video (e.g. 72-byte pictures for every segment):
-  the duration is shown, the TV then fails. Not detected yet.
+- Decoy check reads the first segment of the first variant only, and only HLS on demand
+  (not live, not DASH). A server that ignores HTTP Range can't be checked: the video stays listed.
 - The page's traffic is never altered (user rule, 11/06/2026: "the phone refuses nothing").
   Its own player only stops playing for nothing: paused in the background and when the video
   is sent to the TV (`browser.md`).- Progressive file without a visible `<video>` (player in a cross-origin iframe, e.g.

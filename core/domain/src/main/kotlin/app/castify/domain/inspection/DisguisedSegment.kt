@@ -33,6 +33,14 @@ object DisguisedSegment {
     }
 
     /**
+     * A decoy: the whole segment ([complete] = the data ended within what was read) is a
+     * picture with no video after it. Some servers answer that instead of the video, even to
+     * the site's own player: the stream can't be played.
+     */
+    fun isDecoy(data: ByteArray, complete: Boolean): Boolean =
+        complete && startsWithImage(data) && tsStart(data) == null
+
+    /**
      * Offset of the first of [PACKETS] consecutive MPEG-TS packets in [data] (its first
      * [length] bytes), searched from [from] (never offset 0, the picture header); null when
      * not (yet) found. Data read in chunks: pass the previous end minus [SCAN_OVERLAP].
